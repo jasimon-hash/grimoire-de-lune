@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Grimoire de lune</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;img-src 'self' data: blob:;connect-src 'self';object-src 'none';base-uri 'none';form-action 'none'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1230">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Grimoire">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@500;600&display=swap" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="decor" aria-hidden="true"></div>
+<main>
+<section id="v-carte">
+  <div id="board"><div id="world"><svg class="fils" aria-hidden="true"></svg><div id="noeuds"></div></div></div>
+  <div class="tete"><h1 id="titre"></h1><p id="moment"></p></div>
+  <div id="vide" hidden></div>
+  <div id="aide" role="status" hidden></div>
+  <div class="outils"><button id="annuler" class="rond" aria-label="Annuler"><svg viewBox="0 0 24 24"><path d="M8 5L3.5 9.5 8 14M4 9.5h10a5.5 5.5 0 010 11h-4"/></svg></button><button id="tout" class="rond" aria-label="Voir toute la carte"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button><button id="ranger" class="b">Ranger</button><button id="relier" class="b" aria-pressed="false">Relier</button><button id="plus" class="b or">Personnage</button></div>
+  <nav id="frise" aria-label="Chapitres"></nav>
+</section>
+<section id="v-persos" class="page" hidden></section>
+<section id="v-chaps" class="page" hidden></section>
+<section id="v-livre" class="page" hidden></section>
+<aside id="pan" hidden></aside>
+</main>
+<nav id="onglets" aria-label="Sections">
+<button data-t="carte"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="9" r="3"/><circle cx="9" cy="18" r="3"/><path d="M9 7l6 1M7 9l1 6M16 11l-5 5"/></svg>Carte</button>
+<button data-t="persos"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3.500-8 8-8s8 3 8 8"/></svg>Personnages</button>
+<button data-t="chaps"><svg viewBox="0 0 24 24"><path d="M19 14.500A8 8 0 119.500 5a6.500 6.500 0 009.500 9.500z"/></svg>Chapitres</button>
+<button data-t="livre"><svg viewBox="0 0 24 24"><path d="M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14"/></svg>Mon livre<i id="point" hidden></i></button>
+</nav>
+<div id="toast" role="status" hidden></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="fphoto" accept="image/*" hidden><input type="file" id="fsauve" accept=".json,application/json" hidden>
+<script src="pdf.js"></script><script src="app.js"></script>
+</body></html>
