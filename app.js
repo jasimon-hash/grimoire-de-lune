@@ -8,8 +8,12 @@ const LIENS=[['Amitié','#6cc8ff'],['Famille','#f3bd58'],['Alliance','#6fdcae'],
 const FAM=['Mère et fille','Mère et fils','Père et fille','Père et fils','Sœurs','Frères','Frère et sœur','Jumeaux','Cousins','Grand-parent','Tante ou oncle','Famille adoptive'];
 // 'nom' est le même dans tout le livre ; les autres champs peuvent changer à chaque chapitre
 const CH=[['nom','Nom','i'],['identite','Identité secrète','i'],['age','Âge','i'],['particularites','Particularités','t'],['pouvoir','Pouvoir','t'],['faiblesse','Faiblesse','t'],['caractere','Caractère','t'],['but','Ce que ce personnage veut plus que tout','t'],['secret','Son secret','t'],['notes','Dans l’histoire','t']];
-const ETATS=['En vie','Mort(e)'],CHOIX={role:ROLES.map(x=>x[0]),etat:ETATS};
-const val=(f,v)=>CHOIX[f]?CHOIX[f][v|0]:v||'plus rien';
+const ETATS=['En vie','Mort(e)'],CHOIX={role:1,etat:1};
+// un rôle vaut son rang dans ROLES, ou l'identifiant d'un rôle ajouté par l'autrice
+const COULS=['#a03a4f','#3a6f8f','#7a6a24','#5d3f91','#2f7a4a','#94507a','#46618a','#8a4a2f'];
+const roleDe=v=>{if(typeof v==='number')return ROLES[v]||ROLES[6];const i=S.roles.findIndex(x=>x.id===v);return i<0?ROLES[6]:[S.roles[i].nom,COULS[S.roles[i].coul]]};
+const ordreR=v=>typeof v==='number'?v:ROLES.length+S.roles.findIndex(x=>x.id===v);
+const val=(f,v)=>f==='role'?roleDe(v)[0]:f==='etat'?ETATS[v|0]:v||'plus rien';
 const EVO=['role','etat',...CH.slice(1).map(c=>c[0])],LIB=Object.fromEntries([['role','Rôle'],['etat','État'],...CH.map(c=>[c[0],c[1]])]);
 // caractéristiques ajoutées par l'autrice : communes à toutes les fiches, évolutives comme les autres
 const champs=()=>[...CH,...S.champs.map(c=>[c.id,c.nom,'t',1])],lib=k=>LIB[k]||(S.champs.find(c=>c.id===k)||{nom:''}).nom,evolue=k=>EVO.includes(k)||S.champs.some(c=>c.id===k);
@@ -17,7 +21,7 @@ const champs=()=>[...CH,...S.champs.map(c=>[c.id,c.nom,'t',1])],lib=k=>LIB[k]||(
 /* ---------- données ---------- */
 let S=vierge(),PH={},base=null;
 let tab='carte',ch='',ouvert=null,port='',mode=null,V={x:0,y:0,z:1},undo=[],seance=0;
-function vierge(){return{v:1,titre:'',champs:[],chapitres:[],persos:{},liens:{},sauve:0,modifs:0}}
+function vierge(){return{v:1,titre:'',champs:[],roles:[],chapitres:[],persos:{},liens:{},sauve:0,modifs:0}}
 const rq=r=>new Promise((o,n)=>{r.onsuccess=()=>o(r.result);r.onerror=()=>n(r.error)});
 async function ouvrirBase(){const r=indexedDB.open(window.EXEMPLE?'grimoire-exemple':'grimoire',1);r.onupgradeneeded=()=>{r.result.createObjectStore('livre');r.result.createObjectStore('photos')};base=await rq(r)}
 const mag=(n,m='readonly')=>base.transaction(n,m).objectStore(n);
@@ -65,7 +69,7 @@ function lune(f,op=''){f=Math.max(.04,Math.min(1,f));const r=20,rx=Math.abs(1-2*
 const patte=(c='#6b5320',t='')=>`<g fill="${c}" ${t}><path d="M24 24c5 0 9 5 9 9 0 5-5 3-9 3s-9 2-9-3c0-4 4-9 9-9z"/><ellipse cx="13.500" cy="23" rx="3" ry="4.200"/><ellipse cx="20" cy="17" rx="3" ry="4.500"/><ellipse cx="28" cy="17" rx="3" ry="4.500"/><ellipse cx="34.500" cy="23" rx="3" ry="4.200"/></g>`;
 const phase=i=>S.chapitres.length<2?.2:.12+.88*i/(S.chapitres.length-1);
 const svgLune=c=>`<svg viewBox="0 0 48 48" aria-hidden="true">${c?lune(phase(rang(c))):lune(1,patte())}</svg>`;
-function visage(i,p,r){return PH[i]?`<img src="${PH[i]}" alt="" style="object-position:50% ${p.cadre}%">`:`<span class="init" style="background:${ROLES[r][1]}">${esc([...nom(p)][0].toUpperCase())}</span>`}
+function visage(i,p,r){return PH[i]?`<img src="${PH[i]}" alt="" style="object-position:50% ${p.cadre}%">`:`<span class="init" style="background:${roleDe(r)[1]}">${esc([...nom(p)][0].toUpperCase())}</span>`}
 function decor(){let g=7;const h=()=>(g=(g*16807)%2147483647)/2147483647;let s='';
   for(let i=0;i<150;i++)s+=`<circle cx="${(h()*800).toFixed()}" cy="${(h()*760).toFixed()}" r="${(.5+h()*1.5).toFixed(1)}" fill="#fff" opacity="${(.25+h()*.7).toFixed(2)}"/>`;
   const monts=(y,a,c)=>{let d=`M-20 1200V${y}`;for(let x=0;x<=840;x+=70)d+=`L${x} ${(y-h()*a).toFixed()}L${x+35} ${(y-h()*a*.45).toFixed()}`;return`<path d="${d}V1200Z" fill="${c}"/>`};
@@ -85,7 +89,7 @@ function dessiner(){
   const N=$('noeuds'),vus={};
   for(const i in S.persos){const k='p'+i,p=persoA(S.persos[i],ch),ici=present(p,ch);vus[k]=1;let e=els[k];
     if(!e){e=els[k]=document.createElement('button');e.dataset.p=i;N.append(e)}
-    const s=`<span class="fen">${visage(i,p,p.role)}</span><b>${esc(nom(p))}<small>${ROLES[p.role][0]}${p.etat?', '+ETATS[1].toLowerCase():''}</small></b>${p.etat?ETOILE:''}`;if(e._s!==s)e.innerHTML=e._s=s;
+    const s=`<span class="fen">${visage(i,p,p.role)}</span><b>${esc(nom(p))}<small>${esc(roleDe(p.role)[0])}${p.etat?', '+ETATS[1].toLowerCase():''}</small></b>${p.etat?ETOILE:''}`;if(e._s!==s)e.innerHTML=e._s=s;
     e.className='carte'+(ici?'':' absent')+(p.etat?' mort':'')+(ch&&(p.entree===ch||S.persos[i].evo[ch])?' neuf':'')+(mode&&mode.a===i?' choisi':'');e.style.left=p.x+'px';e.style.top=p.y+'px'}
   const paires={};for(const i in S.liens){const l=S.liens[i];if(visible(l,ch)){const c=[l.a,l.b].sort().join();(paires[c]=paires[c]||[]).push(i)}}
   let s='';
@@ -120,8 +124,8 @@ function zoomer(f,x,y){const z=Math.max(.2,Math.min(2.5,V.z*f));V.x=x-(x-V.x)*z/
 let filtre='';
 function pagePersos(){
   $('v-persos').innerHTML=`<div class="haut"><h2>Personnages</h2><button class="b or" data-new>Ajouter</button></div><input id="q" type="search" placeholder="Chercher un nom, un pouvoir…" aria-label="Chercher un personnage" value="${esc(filtre)}"><div id="lp"></div>`;listeP()}
-function listeP(){const q=filtre.trim().toLowerCase(),I=Object.keys(S.persos).filter(i=>{const p=S.persos[i];return!q||(champs().map(c=>p[c[0]]).join(' ')+JSON.stringify(Object.values(p.evo))).toLowerCase().includes(q)}).sort((a,b)=>S.persos[a].role-S.persos[b].role||nom(S.persos[a]).localeCompare(nom(S.persos[b]),'fr'));
-  $('lp').innerHTML=I.map(i=>{const p=S.persos[i],e=rang(p.entree);return`<button class="rang" data-op="${i}"><span class="fen">${visage(i,p,p.role)}</span><span><b>${esc(nom(p))}</b><small>${ROLES[p.role][0]}${e>=0?', arrive au chapitre '+(e+1):''}</small></span></button>`}).join('')||`<p class="note">${q?'Aucun personnage ne correspond.':'Les fiches de tes personnages apparaîtront ici.'}</p>`}
+function listeP(){const q=filtre.trim().toLowerCase(),I=Object.keys(S.persos).filter(i=>{const p=S.persos[i];return!q||(champs().map(c=>p[c[0]]).join(' ')+JSON.stringify(Object.values(p.evo))).toLowerCase().includes(q)}).sort((a,b)=>ordreR(S.persos[a].role)-ordreR(S.persos[b].role)||nom(S.persos[a]).localeCompare(nom(S.persos[b]),'fr'));
+  $('lp').innerHTML=I.map(i=>{const p=S.persos[i],e=rang(p.entree);return`<button class="rang" data-op="${i}"><span class="fen">${visage(i,p,p.role)}</span><span><b>${esc(nom(p))}</b><small>${esc(roleDe(p.role)[0])}${e>=0?', arrive au chapitre '+(e+1):''}</small></span></button>`}).join('')||`<p class="note">${q?'Aucun personnage ne correspond.':'Les fiches de tes personnages apparaîtront ici.'}</p>`}
 function pageChaps(){
   $('v-chaps').innerHTML=`<div class="haut"><h2>Chapitres</h2><button class="b or" data-chn>Ajouter</button></div>`+(S.chapitres.length?S.chapitres.map(c=>{const a=Object.values(S.persos).filter(p=>present(p,c.id));return`<button class="rang" data-oc="${c.id}">${svgLune(c.id)}<span><b>${esc(nomCh(c.id))}</b><small>${esc([c.moment,a.length+(a.length>1?' personnages':' personnage')].filter(Boolean).join(', '))}</small></span></button>`}).join(''):'<div class="bloc"><p>Ajoute tes chapitres dans l’ordre de lecture. Sur la carte, touche une lune pour voir où en est l’histoire à ce moment-là.</p><p class="note" style="margin:0">La lune grandit de chapitre en chapitre, jusqu’à la pleine lune du dernier.</p></div>')}
 const aSauver=()=>S.modifs>0&&Object.keys(S.persos).length>0&&Date.now()-S.sauve>3*864e5;
@@ -155,7 +159,7 @@ function fiche(){const[k,i]=ouvert,a=$('pan'),o=S[k][i];a.hidden=false;
     <div class="portrait${p.etat?' mort':''}" id="pp"><span class="fen">${visage(i,o,p.role)}</span></div><div class="ligne" style="justify-content:center"><button class="b or" id="photo">${PH[i]?'Changer la photo':'Choisir une photo'}</button>${PH[i]?'<button class="b" id="sansphoto">Retirer</button>':''}</div>
     ${PH[i]?`<label for="cadre">Monter ou descendre la photo</label><input type="range" id="cadre" min="0" max="100" value="${o.cadre}">`:''}
     ${portee(listeCh(c=>present(o,c)),port?surBase(o,port)?'C’est son point de départ dans l’histoire.':'Ce que tu changes ici vaut à partir de ce chapitre et pour les suivants.':'C’est son point de départ. Choisis un chapitre pour faire évoluer la fiche.')}
-    ${pal('role','Rôle',ROLES.map(r=>r[0]),p.role)}<p class="chg" data-chg="role">${esc(chg(o,'role'))}</p>
+    <fieldset><legend>Rôle</legend><div class="pal">${[...ROLES.map((x,n)=>[n,x[0]]),...S.roles.map(x=>[x.id,x.nom])].map(([v,x])=>`<button type="button" class="b" data-role="${v}" aria-pressed="${p.role===v}">${esc(x)}</button>`).join('')}<button type="button" class="b plusr" id="nrole">Ajouter un rôle</button></div></fieldset>${typeof p.role==='string'?`<div class="ligne" style="margin-top:8px"><button class="b" data-renr="${p.role}">Renommer ce rôle</button><button class="b" data-supr="${p.role}">Retirer ce rôle</button></div>`:''}<p class="chg" data-chg="role">${esc(chg(o,'role'))}</p>
     ${pal('etat','État',ETATS,p.etat)}<p class="chg" data-chg="etat">${esc(chg(o,'etat'))}</p>${S.chapitres.length&&!port?'<p class="note" style="margin:6px 0 0">Pour une mort pendant l’histoire, choisis d’abord le chapitre en haut de la fiche.</p>':''}
     ${champs().map(([c,t,y,perso])=>(perso?`<div class="perso"><label for="f-${c}">${esc(t)}</label><button class="b" data-ren="${c}">Renommer</button><button class="b" data-sup="${c}">Retirer</button></div>`:`<label for="f-${c}">${t}</label>`)+(y==='i'?`<input id="f-${c}" data-c="${c}" autocomplete="off" value="${esc(p[c])}">`:`<textarea id="f-${c}" data-c="${c}" rows="${c==='notes'?5:2}">${esc(p[c])}</textarea>`)+`<p class="chg" data-chg="${c}">${esc(chg(o,c))}</p>`).join('')}
     <button class="b" id="champ" style="margin-top:12px">Ajouter une caractéristique</button>
@@ -201,6 +205,11 @@ $('pan').addEventListener('click',async e=>{const b=e.target.closest('button');i
   if('otel'in d){changer(()=>delete o.etats[d.otel]);return fiche()}
   if(d.ins)return nouveauChapitre(+d.ins);
   if(d.dep)return deplacer(i,i+ +d.dep);
+  if(d.role){const v=/^\d+$/.test(d.role)?+d.role:d.role;changer(()=>poserP(o,port,'role',v));return fiche()}
+  if(b.id==='nrole'){const n=await demander('Nouveau rôle','Il sera proposé dans toutes les fiches.','','Nom du rôle','ex. Meute');if(!n)return;const id='r'+uid();changer(()=>{S.roles.push({id,nom:n,coul:S.roles.length%COULS.length});poserP(o,port,'role',id)});return fiche()}
+  if(d.renr){const c=S.roles.find(x=>x.id===d.renr),n=await demander('Renommer le rôle','Le nom change dans toutes les fiches.',c.nom,'Nom du rôle','ex. Meute');if(n){changer(()=>c.nom=n);fiche()}return}
+  if(d.supr){if(!await dialogue('Retirer ce rôle ?','Les personnages qui l’avaient passeront à « Mystère ». « Annuler », sur la carte, permet de revenir en arrière.',[['Garder'],['Retirer','danger']]))return;
+    changer(()=>{S.roles=S.roles.filter(x=>x.id!==d.supr);for(const p of Object.values(S.persos)){if(p.role===d.supr)p.role=6;for(const e of Object.values(p.evo))if(e.role===d.supr)e.role=6}});return fiche()}
   if(b.id==='champ'){const n=await demander('Nouvelle caractéristique','Elle s’ajoutera à toutes les fiches. Tu pourras la faire évoluer au fil des chapitres.','');if(!n)return;const id='x'+uid();changer(()=>S.champs.push({id,nom:n}));fiche();const x=$('f-'+id);x.scrollIntoView({block:'center'});return x.focus()}
   if(d.ren){const c=S.champs.find(x=>x.id===d.ren),n=await demander('Renommer la caractéristique','Le nom change dans toutes les fiches.',c.nom);if(n){changer(()=>c.nom=n);fiche()}return}
   if(d.sup){if(!await dialogue('Retirer cette caractéristique ?','Elle disparaîtra de toutes les fiches, avec ce que tu y as écrit. « Annuler », sur la carte, permet de revenir en arrière.',[['Garder'],['Retirer','danger']]))return;
@@ -229,7 +238,7 @@ function toucher(i){if(!mode)return ouvrir('persos',i,ch);if(!mode.a)return reli
 let tt;function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)}
 function dialogue(t,p,b){return new Promise(ok=>{const d=$('dlg');if(d.open)d.close();d.innerHTML=`<h2>${esc(t)}</h2><p>${esc(p)}</p><div class="ligne">${b.map((x,i)=>`<button class="b ${x[1]||''}" value="${i}">${x[0]}</button>`).join('')}</div>`;let r=0;d.onclick=e=>{const q=e.target.closest('button');if(q){r=+q.value;d.close()}};d.onclose=()=>ok(r);d.showModal()})}
 
-function demander(t,p,v){return new Promise(ok=>{const d=$('dlg');if(d.open)d.close();d.innerHTML=`<h2>${esc(t)}</h2><p id="dp">${esc(p)}</p><form method="dialog"><input id="dn" maxlength="40" autocomplete="off" aria-label="Nom de la caractéristique" aria-describedby="dp" placeholder="ex. Animal de compagnie" value="${esc(v)}"><div class="ligne" style="margin-top:14px"><button class="b or">Valider</button><button class="b" type="button" id="dx">Annuler</button></div></form>`;let r='';d.onclick=null;d.querySelector('form').onsubmit=()=>{r=$('dn').value.trim()};$('dx').onclick=()=>d.close();d.onclose=()=>ok(r);d.showModal();$('dn').focus()})}
+function demander(t,p,v,lab='Nom de la caractéristique',ex='ex. Animal de compagnie'){return new Promise(ok=>{const d=$('dlg');if(d.open)d.close();d.innerHTML=`<h2>${esc(t)}</h2><p id="dp">${esc(p)}</p><form method="dialog"><input id="dn" maxlength="40" autocomplete="off" aria-label="${lab}" aria-describedby="dp" placeholder="${ex}" value="${esc(v)}"><div class="ligne" style="margin-top:14px"><button class="b or">Valider</button><button class="b" type="button" id="dx">Annuler</button></div></form>`;let r='';d.onclick=null;d.querySelector('form').onsubmit=()=>{r=$('dn').value.trim()};$('dx').onclick=()=>d.close();d.onclose=()=>ok(r);d.showModal();$('dn').focus()})}
 
 /* ---------- sauvegarde, restauration ---------- */
 const nomFic=()=>(S.titre||'mon-livre').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()||'mon-livre';
@@ -241,14 +250,14 @@ async function remettre(blob,n,titre,texte){const f=new File([blob],n,{type:blob
     const telecharger=()=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);fait=true;d.close()};
     $('non').onclick=()=>d.close();d.onclick=null;d.onclose=ok;d.showModal()});return fait}
 async function sauvegarder(){const m=S.modifs,photos={};for(const i in S.persos)if(PH[i])photos[i]=PH[i];
-  const b=new Blob([JSON.stringify({appli:'grimoire',v:1,date:new Date().toISOString(),livre:{titre:S.titre,champs:S.champs,chapitres:S.chapitres,persos:S.persos,liens:S.liens},photos})],{type:'application/json'});
+  const b=new Blob([JSON.stringify({appli:'grimoire',v:1,date:new Date().toISOString(),livre:{titre:S.titre,champs:S.champs,roles:S.roles,chapitres:S.chapitres,persos:S.persos,liens:S.liens},photos})],{type:'application/json'});
   if(await remettre(b,`${nomFic()}-sauvegarde-${jour()}.json`,'Sauvegarde prête','Touche « Enregistrer dans Fichiers », puis choisis iCloud Drive.')){S.sauve=Date.now();S.modifs-=m;enregistrer();tout();toast('Sauvegarde faite')}}
 // ne reprend du fichier que ce que l'appli connaît
 function verifier(j){if(!j||j.appli!=='grimoire'||!j.livre)throw 0;const L=j.livre,r=vierge(),ID=/^[a-z0-9]{1,40}$/,ok=x=>typeof x==='string'&&ID.test(x),t=x=>typeof x==='string'?x:'',n=(x,a,b,d)=>Number.isFinite(x)?Math.max(a,Math.min(b,x)):d,ent=(x,m)=>Number.isInteger(x)&&x>=0&&x<m?x:0,ob=x=>x&&typeof x==='object'?Object.entries(x):[];
-  r.titre=t(L.titre);const F=new Set();for(const c of Array.isArray(L.champs)?L.champs:[])if(c&&typeof c.id==='string'&&/^x[a-z0-9]{6,40}$/.test(c.id)&&!F.has(c.id)&&t(c.nom)){F.add(c.id);r.champs.push({id:c.id,nom:t(c.nom).slice(0,40)})}const C=new Set();for(const c of Array.isArray(L.chapitres)?L.chapitres:[])if(c&&ok(c.id)&&!C.has(c.id)){C.add(c.id);r.chapitres.push({id:c.id,titre:t(c.titre),moment:t(c.moment),resume:t(c.resume)})}
+  r.titre=t(L.titre);const R=new Set();for(const c of Array.isArray(L.roles)?L.roles:[])if(c&&typeof c.id==='string'&&/^r[a-z0-9]{6,40}$/.test(c.id)&&!R.has(c.id)&&t(c.nom)){R.add(c.id);r.roles.push({id:c.id,nom:t(c.nom).slice(0,40),coul:ent(c.coul,COULS.length)})}const rl=x=>R.has(x)?x:ent(x,ROLES.length);const F=new Set();for(const c of Array.isArray(L.champs)?L.champs:[])if(c&&typeof c.id==='string'&&/^x[a-z0-9]{6,40}$/.test(c.id)&&!F.has(c.id)&&t(c.nom)){F.add(c.id);r.champs.push({id:c.id,nom:t(c.nom).slice(0,40)})}const C=new Set();for(const c of Array.isArray(L.chapitres)?L.chapitres:[])if(c&&ok(c.id)&&!C.has(c.id)){C.add(c.id);r.chapitres.push({id:c.id,titre:t(c.titre),moment:t(c.moment),resume:t(c.resume)})}
   const rc=x=>C.has(x)?x:'';
-  for(const[i,p]of ob(L.persos))if(ok(i)&&p){const q={role:ent(p.role,ROLES.length),etat:ent(p.etat,2),x:n(p.x,-1e5,1e5,0),y:n(p.y,-1e5,1e5,0),cadre:n(p.cadre,0,100,25),entree:rc(p.entree),sortie:rc(p.sortie),evo:{}};CH.forEach(c=>q[c[0]]=t(p[c[0]]));for(const c of F)if(t(p[c]))q[c]=p[c];
-    for(const[c,e]of ob(p.evo))if(C.has(c)){const z={};for(const[f,v]of ob(e))if(EVO.includes(f)||F.has(f))z[f]=CHOIX[f]?ent(v,CHOIX[f].length):t(v);if(Object.keys(z).length)q.evo[c]=z}r.persos[i]=q}
+  for(const[i,p]of ob(L.persos))if(ok(i)&&p){const q={role:rl(p.role),etat:ent(p.etat,2),x:n(p.x,-1e5,1e5,0),y:n(p.y,-1e5,1e5,0),cadre:n(p.cadre,0,100,25),entree:rc(p.entree),sortie:rc(p.sortie),evo:{}};CH.forEach(c=>q[c[0]]=t(p[c[0]]));for(const c of F)if(t(p[c]))q[c]=p[c];
+    for(const[c,e]of ob(p.evo))if(C.has(c)){const z={};for(const[f,v]of ob(e))if(EVO.includes(f)||F.has(f))z[f]=f==='role'?rl(v):f==='etat'?ent(v,2):t(v);if(Object.keys(z).length)q.evo[c]=z}r.persos[i]=q}
   for(const[i,l]of ob(L.liens))if(ok(i)&&l&&r.persos[l.a]&&r.persos[l.b]&&l.a!==l.b){const E={};for(const[c,e]of ob(l.etats))if((c===''||C.has(c))&&e)E[c]={type:ent(e.type,LIENS.length),texte:t(e.texte),note:t(e.note),...(e.fini?{fini:true}:{})};if(Object.keys(E).length)r.liens[i]={a:l.a,b:l.b,etats:E}}
   const ph={};for(const[i,d]of ob(j.photos))if(r.persos[i]&&typeof d==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d))ph[i]=d;
   return{r,ph}}
@@ -274,7 +283,7 @@ function carteImage(c,im){const I=Object.keys(S.persos).filter(i=>present(S.pers
   for(const q in P)P[q].sort().forEach((i,n,z)=>{const l=S.liens[i],[u,v]=q.split(','),A=S.persos[u],B=S.persos[v],e=lienA(l,c),o=courbe(A,B,n,z.length);x.beginPath();x.moveTo(A.x,A.y);x.quadraticCurveTo(o.cx,o.cy,B.x,B.y);x.strokeStyle=LIENS[e.type][1];x.lineWidth=4;x.setLineDash(e.type===7?[2,9]:e.type>4?[14,8]:[]);x.stroke();x.setLineDash([]);
     et.push([o.mx,o.my,c?texteL(e):resume(l),LIENS[e.type][1]])});
   const coupe=(s,w)=>{if(x.measureText(s).width<=w)return s;while(s&&x.measureText(s+'…').width>w)s=s.slice(0,-1);return s+'…'};
-  for(const i of I){const p=persoA(S.persos[i],c),X=p.x-61,Y=p.y-93;x.save();arche(x,X,Y,122,142);x.fillStyle=ROLES[p.role][1];x.fill();x.clip();if(im[i])couvrir(x,im[i],p.cadre,X,Y,122,142);else{x.fillStyle='#fff3d2';x.font='600 68px '+getComputedStyle(document.body).getPropertyValue('--titre');x.fillText([...nom(p)][0].toUpperCase(),p.x,p.y-14)}if(p.etat){x.fillStyle='rgba(16,22,52,.62)';x.fillRect(X,Y,122,142)}x.restore();if(p.etat){x.fillStyle='#e8eeff';x.beginPath();for(let a=0;a<8;a++){const q=a%2?5:18;x.lineTo(p.x+q*Math.sin(a*Math.PI/4),Y-4-q*Math.cos(a*Math.PI/4))}x.fill()}arche(x,X,Y,122,142);x.strokeStyle=p.etat?'#aab6de':'#f3bd58';x.lineWidth=4;x.stroke();
+  for(const i of I){const p=persoA(S.persos[i],c),X=p.x-61,Y=p.y-93;x.save();arche(x,X,Y,122,142);x.fillStyle=roleDe(p.role)[1];x.fill();x.clip();if(im[i])couvrir(x,im[i],p.cadre,X,Y,122,142);else{x.fillStyle='#fff3d2';x.font='600 68px '+getComputedStyle(document.body).getPropertyValue('--titre');x.fillText([...nom(p)][0].toUpperCase(),p.x,p.y-14)}if(p.etat){x.fillStyle='rgba(16,22,52,.62)';x.fillRect(X,Y,122,142)}x.restore();if(p.etat){x.fillStyle='#e8eeff';x.beginPath();for(let a=0;a<8;a++){const q=a%2?5:18;x.lineTo(p.x+q*Math.sin(a*Math.PI/4),Y-4-q*Math.cos(a*Math.PI/4))}x.fill()}arche(x,X,Y,122,142);x.strokeStyle=p.etat?'#aab6de':'#f3bd58';x.lineWidth=4;x.stroke();
     x.fillStyle='#4a2f1b';x.fillRect(p.x-72,p.y+38,144,30);x.fillStyle='#ffdf9a';let t=18;do x.font=`bold ${t}px "Times New Roman",serif`;while(x.measureText(nom(p)).width>134&&--t>12);x.fillText(coupe(nom(p),134),p.x,p.y+54)}
   x.font='bold 14px "Times New Roman",serif';for(const[X,Y,s0,co]of et){const s=coupe(s0,260),w=x.measureText(s).width+18;x.fillStyle='#10173a';x.fillRect(X-w/2,Y-13,w,26);x.strokeStyle=co;x.lineWidth=2;x.strokeRect(X-w/2,Y-13,w,26);x.fillStyle='#fff';x.fillText(s,X,Y+1)}
   return cv}
@@ -283,7 +292,7 @@ async function creerPdf(){
   const vide=h=>({h,f(){}}),carte=(cv,maxh)=>{if(!cv)return[];const w0=PDF_W-2*M,k=Math.min(w0/cv.width,maxh/cv.height),w=cv.width*k,h=cv.height*k;return[{h:h+14,f:y=>D.image(cv,M+(w0-w)/2,y,w,h)}]};
   const titre=(s,t=20)=>[...D.para(s,{t,g:1,c:OR}),{h:12,f:y=>D.trait(y+3)}],duo=(l,v)=>[...D.para(l,{t:10.5,g:1,c:GR}),...D.para(v,{ap:6})];
   D.y=70;D.bloc([...D.para(S.titre||'Mon livre',{t:32,g:1,c:OR,ap:4}),...D.para('Carnet des personnages, '+new Date().toLocaleDateString('fr-BE',{day:'numeric',month:'long',year:'numeric'}),{c:GR,ap:18}),...carte(carteImage('',im),600)]);
-  const I=Object.keys(S.persos).sort((a,b)=>S.persos[a].role-S.persos[b].role||nom(S.persos[a]).localeCompare(nom(S.persos[b]),'fr'));
+  const I=Object.keys(S.persos).sort((a,b)=>ordreR(S.persos[a].role)-ordreR(S.persos[b].role)||nom(S.persos[a]).localeCompare(nom(S.persos[b]),'fr'));
   if(S.chapitres.length){D.page();
     for(const c of S.chapitres){
       const pr=I.filter(i=>present(S.persos[i],c.id)).map(i=>nom(S.persos[i])),mv=[];
@@ -292,7 +301,7 @@ async function creerPdf(){
       D.bloc([...titre(nomCh(c.id)),...(c.moment?D.para(c.moment,{c:GR,ap:6}):[]),...(c.resume?D.para(c.resume,{ap:8}):[]),...(pr.length?duo('Personnages présents',pr.join(', ')):[]),...(mv.length?D.para('Ce qui change',{t:10.5,g:1,c:GR}):[]),...mv.flatMap(s=>{const l=D.para(s,{x:M+14,ap:2}),f=l[0].f;l[0].f=y=>{D.texte('•',M+3,y+11.5,11.5);f(y)};return l}),vide(8),...carte(carteImage(c.id,im),270),vide(16)])}}
   I.forEach((i,n)=>{if(!n)D.page();const p=S.persos[i],els=titre(nom(p),22);
     if(im[i]){const cv=document.createElement('canvas');cv.width=480;cv.height=600;const x=cv.getContext('2d');couvrir(x,im[i],p.cadre,0,0,480,600);els.push({h:212,f:y=>D.image(cv,M,y,160,200)})}
-    els.push(...duo('Rôle',ROLES[p.role][0]+(p.etat?', '+ETATS[1].toLowerCase()+' dès le début':'')));if(S.chapitres.length)els.push(...duo('Présence',(p.entree?'À partir du chapitre '+(rang(p.entree)+1):'Dès le début')+(p.sortie?', jusqu’au chapitre '+(rang(p.sortie)+1):'')));
+    els.push(...duo('Rôle',roleDe(p.role)[0]+(p.etat?', '+ETATS[1].toLowerCase()+' dès le début':'')));if(S.chapitres.length)els.push(...duo('Présence',(p.entree?'À partir du chapitre '+(rang(p.entree)+1):'Dès le début')+(p.sortie?', jusqu’au chapitre '+(rang(p.sortie)+1):'')));
     for(const[c,t]of champs().slice(1))if(p[c])els.push(...duo(t,p[c]));
     const ev=S.chapitres.filter(c=>p.evo[c.id]).map(c=>`Chapitre ${rang(c.id)+1} : `+Object.keys(p.evo[c.id]).map(f=>`${lib(f).toLowerCase()}, ${val(f,p.evo[c.id][f])}`).join(' ; '));if(ev.length)els.push(...duo('Son évolution',ev.join('\n')));
     const li=Object.values(S.liens).filter(l=>l.a===i||l.b===i).map(l=>nom(S.persos[l.a===i?l.b:l.a])+' : '+etats(l).map(c=>(c?`chapitre ${rang(c)+1}, `:'')+texteL(l.etats[c])+(l.etats[c].note?' ('+l.etats[c].note+')':'')).join(' ; '));if(li.length)els.push(...duo('Ses liens',li.join('\n')));
