@@ -1,5 +1,5 @@
 // Garde l'application disponible sans Internet. Ne voit jamais les fiches : elles vivent dans IndexedDB.
-const V='grimoire-6',F=['./','index.html','style.css','app.js','pdf.js','manifest.webmanifest','icone-180.png','icone-192.png'];
+const V='grimoire-7',F=['./','index.html','style.css','app.js','pdf.js','manifest.webmanifest','icone-180.png','icone-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

@@ -38,7 +38,10 @@ const rang=c=>c?S.chapitres.findIndex(x=>x.id===c):-1;
 const chap=c=>S.chapitres[rang(c)];
 const nomCh=c=>{const i=rang(c);return i<0?'Tout le livre':`Chapitre ${i+1}${S.chapitres[i].titre?' : '+S.chapitres[i].titre:''}`};
 const nom=p=>p&&p.nom||'Sans nom';
-function present(p,c){if(!c)return true;const n=rang(c),e=rang(p.entree);let s=p.sortie?rang(p.sortie):1e9;if(s<e)s=1e9;return n>=e&&n<=s}
+// dansLivre : entre son arrivée et son départ. present : intervient vraiment dans ce chapitre
+function dansLivre(p,c){if(!c)return true;const n=rang(c),e=rang(p.entree);let s=p.sortie?rang(p.sortie):1e9;if(s<e)s=1e9;return n>=e&&n<=s}
+const present=(p,c)=>dansLivre(p,c)&&!(c&&p.hors[c]);
+const pourquoi=(p,c)=>rang(c)<rang(p.entree)?`arrive au chapitre ${rang(p.entree)+1}`:'a quitté l’histoire';
 function persoA(p,c){const r={...p};for(let i=0,n=rang(c);i<=n;i++)Object.assign(r,p.evo[S.chapitres[i].id]);return r}
 const etats=l=>Object.keys(l.etats).sort((a,b)=>rang(a)-rang(b));
 function lienA(l,c){const k=etats(l);if(!c)return l.etats[k[0]];let r=null;for(const e of k)if(rang(e)<=rang(c))r=l.etats[e];return r&&!r.fini?r:null}
@@ -58,7 +61,7 @@ function oterChapitre(id){
   for(const p of Object.values(S.persos)){
     if(p.evo[id]){const e=p.evo[id];delete p.evo[id];
       if(B)p.evo[vers]={...e,...p.evo[vers]};else if(A)p.evo[vers]={...p.evo[vers],...e};else Object.assign(p,e)}
-    if(p.entree===id)p.entree=vers;if(p.sortie===id)p.sortie=(A||B||{id:''}).id}
+    delete p.hors[id];if(p.entree===id)p.entree=vers;if(p.sortie===id)p.sortie=(A||B||{id:''}).id}
   for(const l of Object.values(S.liens))if(l.etats[id]){const e=l.etats[id];delete l.etats[id];if(!(B&&l.etats[vers]))l.etats[vers]=e}
   S.chapitres.splice(i,1);if(ch===id)ch=''}
 
@@ -83,6 +86,7 @@ function decor(){let g=7;const h=()=>(g=(g*16807)%2147483647)/2147483647;let s='
 
 // un personnage mort reste sur la carte, éteint, sous une étoile
 const ETOILE='<svg class="etoile" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.600 8.400L23 12l-8.400 2.600L12 23l-2.600-8.400L1 12l8.400-2.600z"/></svg>';
+const tirets=t=>t===7?'2 11':t===5||t===6?'15 9':'';
 const els={};
 const vue=()=>{$('world').style.transform=`translate(${V.x}px,${V.y}px) scale(${V.z})`};
 function dessiner(){
@@ -90,11 +94,11 @@ function dessiner(){
   for(const i in S.persos){const k='p'+i,p=persoA(S.persos[i],ch),ici=present(p,ch);vus[k]=1;let e=els[k];
     if(!e){e=els[k]=document.createElement('button');e.dataset.p=i;N.append(e)}
     const s=`<span class="fen">${visage(i,p,p.role)}</span><b>${esc(nom(p))}<small>${esc(roleDe(p.role)[0])}${p.etat?', '+ETATS[1].toLowerCase():''}</small></b>${p.etat?ETOILE:''}`;if(e._s!==s)e.innerHTML=e._s=s;
-    e.className='carte'+(ici?'':' absent')+(p.etat?' mort':'')+(ch&&(p.entree===ch||S.persos[i].evo[ch])?' neuf':'')+(mode&&mode.a===i?' choisi':'');e.style.left=p.x+'px';e.style.top=p.y+'px'}
+    e.className='carte'+(ici?'':' absent')+(p.etat?' mort':'')+(ici&&ch&&(p.entree===ch||S.persos[i].evo[ch])?' neuf':'')+(mode&&mode.a===i?' choisi':'');e.style.left=p.x+'px';e.style.top=p.y+'px';if(ici)e.removeAttribute('aria-description');else e.setAttribute('aria-description','N’intervient pas dans ce chapitre')}
   const paires={};for(const i in S.liens){const l=S.liens[i];if(visible(l,ch)){const c=[l.a,l.b].sort().join();(paires[c]=paires[c]||[]).push(i)}}
   let s='';
   for(const c in paires)paires[c].sort().forEach((i,n,t)=>{const l=S.liens[i],[u,v]=c.split(','),A=S.persos[u],B=S.persos[v],k='l'+i,E=lienA(l,ch),g=courbe(A,B,n,t.length),T=LIENS[E.type];vus[k]=1;
-    const da=T[0]==='Secret'?'2 11':T[0]==='Rivalité'||T[0]==='Ennemis'?'15 9':'';
+    const da=tirets(E.type);
     s+=`<path d="${g.d}" stroke="${T[1]}" stroke-width="12" opacity=".2"/><path d="${g.d}" stroke="${T[1]}" stroke-width="3.500" stroke-dasharray="${da}"/>`;
     let e=els[k];if(!e){e=els[k]=document.createElement('button');e.dataset.l=i;N.append(e)}
     e.className='fil'+(ch&&l.etats[ch]?' neuf':'');e.style.borderColor=e.style.color=T[1];e.style.left=g.mx+'px';e.style.top=g.my+'px';
@@ -105,17 +109,17 @@ function dessiner(){
   const n=Object.keys(S.persos).length,ici=Object.values(S.persos).filter(p=>present(p,ch)).length,C=chap(ch);
   $('titre').textContent=C?C.titre||`Chapitre ${rang(ch)+1}`:S.titre||'Mon livre';
   $('moment').textContent=C?[C.titre?`Chapitre ${rang(ch)+1}`:'',C.moment].filter(Boolean).join(', '):'';
-  $('annuler').disabled=!undo.length;$('relier').disabled=$('ranger').disabled=ici<2;$('tout').disabled=!ici;
-  const vd=$('vide');vd.hidden=ici>0;
-  if(!ici)vd.innerHTML=n?`<h2>Personne en scène</h2><p>Aucun personnage n’est présent dans ce chapitre.</p>`:`<h2>Qui est ton héroïne ?</h2><p>Crée sa fiche, puis ajoute ses proches et ses ennemis, et relie-les entre eux.</p><button class="b or" data-new>Créer mon héroïne</button>`;
+  $('annuler').disabled=!undo.length;$('relier').disabled=ici<2;$('ranger').disabled=n<2;$('tout').disabled=!n;
+  const vd=$('vide');vd.hidden=n>0;
+  if(!n)vd.innerHTML=`<h2>Qui est ton héroïne ?</h2><p>Crée sa fiche, puis ajoute ses proches et ses ennemis, et relie-les entre eux.</p><button class="b or" data-new>Créer mon héroïne</button>`;
   $('point').hidden=!aSauver()}
 function courbe(A,B,n,t){const dx=B.x-A.x,dy=B.y-A.y,L=Math.hypot(dx,dy)||1,o=(n-(t-1)/2)*50,mx=(A.x+B.x)/2,my=(A.y+B.y)/2,ox=-dy/L*o,oy=dx/L*o;return{mx:mx+ox,my:my+oy,cx:mx+2*ox,cy:my+2*oy,d:`M${A.x} ${A.y}Q${mx+2*ox} ${my+2*oy} ${B.x} ${B.y}`}}
 function frise(){const f=$('frise');
   f.innerHTML=[['','Tout le livre'],...S.chapitres.map((c,i)=>[c.id,c.titre||'Chapitre '+(i+1)])].map(([c,t],i)=>`<button data-c="${c}" aria-current="${c===ch}" ${i?`aria-label="Chapitre ${i} ${esc(t)}"`:''}>${svgLune(c)}<span>${i?i+'. ':''}${esc(t)}</span></button>`).join('')+`<button data-c="+"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="19" fill="none" stroke="#f3bd58" stroke-width="2" stroke-dasharray="4 5"/><path d="M24 16v16M16 24h16" stroke="#f3bd58" stroke-width="3"/></svg><span>Nouveau chapitre</span></button>`;
   const a=f.querySelector('[aria-current=true]');if(a)f.scrollTo({left:a.offsetLeft-f.clientWidth/2+40,behavior:'smooth'});
   $('glune').innerHTML=lune(ch?phase(rang(ch)):1)}
-const zone=()=>{const r=$('board').getBoundingClientRect(),t=88,b=150;return{w:r.width,h:Math.max(120,r.height-t-b),t}};
-function cadrer(){const P=Object.values(S.persos).filter(p=>present(p,ch)),z=zone();if(!P.length){V={x:z.w/2,y:z.t+z.h/2,z:1};return vue()}
+const zone=()=>{const r=$('board').getBoundingClientRect(),t=88,b=190;return{w:r.width,h:Math.max(120,r.height-t-b),t}};
+function cadrer(){const P=Object.values(S.persos),z=zone();if(!P.length){V={x:z.w/2,y:z.t+z.h/2,z:1};return vue()}
   const X=P.map(p=>p.x),Y=P.map(p=>p.y),a=Math.min(...X)-80,b=Math.max(...X)+80,c=Math.min(...Y)-105,d=Math.max(...Y)+122,k=Math.max(.25,Math.min(1.1,z.w/(b-a),z.h/(d-c)));
   V={z:k,x:z.w/2-(a+b)/2*k,y:z.t+z.h/2-(c+d)/2*k};vue()}
 function zoomer(f,x,y){const z=Math.max(.2,Math.min(2.5,V.z*f));V.x=x-(x-V.x)*z/V.z;V.y=y-(y-V.y)*z/V.z;V.z=z;vue()}
@@ -154,11 +158,12 @@ function avant(p,k){return persoA(p,rang(port)>0?S.chapitres[rang(port)-1].id:''
 function chg(p,k){return!surBase(p,port)&&p.evo[port]&&k in p.evo[port]?`Change dans ce chapitre. Avant : ${CHOIX[k]?val(k,avant(p,k)):avant(p,k)||'rien'}`:''}
 function fiche(){const[k,i]=ouvert,a=$('pan'),o=S[k][i];a.hidden=false;
   if(k==='persos'){
-    if(port&&!present(o,port))port='';const p=persoA(o,port),evo=S.chapitres.filter(c=>o.evo[c.id]);
+    if(port&&!dansLivre(o,port))port='';const p=persoA(o,port),evo=S.chapitres.filter(c=>o.evo[c.id]);
     a.innerHTML=`<div class="haut"><h2 id="pt">${esc(nom(o))}</h2><button class="b" data-fin>Fermer</button></div>
     <div class="portrait${p.etat?' mort':''}" id="pp"><span class="fen">${visage(i,o,p.role)}</span></div><div class="ligne" style="justify-content:center"><button class="b or" id="photo">${PH[i]?'Changer la photo':'Choisir une photo'}</button>${PH[i]?'<button class="b" id="sansphoto">Retirer</button>':''}</div>
     ${PH[i]?`<label for="cadre">Monter ou descendre la photo</label><input type="range" id="cadre" min="0" max="100" value="${o.cadre}">`:''}
-    ${portee(listeCh(c=>present(o,c)),port?surBase(o,port)?'C’est son point de départ dans l’histoire.':'Ce que tu changes ici vaut à partir de ce chapitre et pour les suivants.':'C’est son point de départ. Choisis un chapitre pour faire évoluer la fiche.')}
+    ${portee(listeCh(c=>dansLivre(o,c)),port?surBase(o,port)?'C’est son point de départ dans l’histoire.':'Ce que tu changes ici vaut à partir de ce chapitre et pour les suivants.':'C’est son point de départ. Choisis un chapitre pour faire évoluer la fiche.')}
+    ${port?`<fieldset><legend>Dans ce chapitre</legend><div class="pal"><button type="button" class="b" data-la="1" aria-pressed="${!o.hors[port]}">Intervient</button><button type="button" class="b" data-la="0" aria-pressed="${!!o.hors[port]}">N’intervient pas</button></div></fieldset>`:''}
     <fieldset><legend>Rôle</legend><div class="pal">${[...ROLES.map((x,n)=>[n,x[0]]),...S.roles.map(x=>[x.id,x.nom])].map(([v,x])=>`<button type="button" class="b" data-role="${v}" aria-pressed="${p.role===v}">${esc(x)}</button>`).join('')}<button type="button" class="b plusr" id="nrole">Ajouter un rôle</button></div></fieldset>${typeof p.role==='string'?`<div class="ligne" style="margin-top:8px"><button class="b" data-renr="${p.role}">Renommer ce rôle</button><button class="b" data-supr="${p.role}">Retirer ce rôle</button></div>`:''}<p class="chg" data-chg="role">${esc(chg(o,'role'))}</p>
     ${pal('etat','État',ETATS,p.etat)}<p class="chg" data-chg="etat">${esc(chg(o,'etat'))}</p>${S.chapitres.length&&!port?'<p class="note" style="margin:6px 0 0">Pour une mort pendant l’histoire, choisis d’abord le chapitre en haut de la fiche.</p>':''}
     ${champs().map(([c,t,y,perso])=>(perso?`<div class="perso"><label for="f-${c}">${esc(t)}</label><button class="b" data-ren="${c}">Renommer</button><button class="b" data-sup="${c}">Retirer</button></div>`:`<label for="f-${c}">${t}</label>`)+(y==='i'?`<input id="f-${c}" data-c="${c}" autocomplete="off" value="${esc(p[c])}">`:`<textarea id="f-${c}" data-c="${c}" rows="${c==='notes'?5:2}">${esc(p[c])}</textarea>`)+`<p class="chg" data-chg="${c}">${esc(chg(o,c))}</p>`).join('')}
@@ -178,12 +183,13 @@ function fiche(){const[k,i]=ouvert,a=$('pan'),o=S[k][i];a.hidden=false;
   if(k==='chapitres'){const c=S.chapitres[i],n=rang(c.id);
     a.innerHTML=`<div class="haut"><h2 id="pt">Chapitre ${n+1}</h2><button class="b" data-fin>Fermer</button></div>
     <label for="f-titre">Titre</label><input id="f-titre" data-c="titre" autocomplete="off" value="${esc(c.titre)}"><label for="f-moment">Moment de l’histoire (facultatif)</label><input id="f-moment" data-c="moment" autocomplete="off" placeholder="ex. cinq ans plus tôt" value="${esc(c.moment)}"><label for="f-resume">Ce qui se passe</label><textarea id="f-resume" data-c="resume" rows="8">${esc(c.resume)}</textarea>
+    ${Object.keys(S.persos).length?`<fieldset><legend>Qui intervient ?</legend><p class="note" style="margin:0 0 8px">Touche un nom pour le retirer ou le remettre. Sur la carte de ce chapitre, les absents sont grisés.</p><div class="pal">${Object.keys(S.persos).sort((a,b)=>nom(S.persos[a]).localeCompare(nom(S.persos[b]),'fr')).map(q=>{const p=S.persos[q],d=dansLivre(p,c.id);return`<button type="button" class="b" data-qui="${q}" aria-pressed="${present(p,c.id)}" ${d?'':'disabled'}>${esc(nom(p))}${d?'':` (${pourquoi(p,c.id)})`}</button>`}).join('')}</div></fieldset>`:''}
     <span class="lab">Ajouter un nouveau chapitre</span><div class="ligne"><button class="b" data-ins="${n}">Juste avant celui-ci</button><button class="b" data-ins="${n+1}">Juste après celui-ci</button></div>
     <label for="pos">Changer sa place dans le livre</label><select id="pos">${S.chapitres.map((_,j)=>`<option value="${j}" ${j===n?'selected':''}>Chapitre ${j+1}${j===n?' (sa place actuelle)':''}</option>`).join('')}</select><div class="ligne" style="margin-top:8px"><button class="b" data-dep="-1" ${n?'':'disabled'}>Plus tôt</button><button class="b" data-dep="1" ${n<S.chapitres.length-1?'':'disabled'}>Plus tard</button></div>
     <div class="bas"><button class="b or" id="voirc">Voir sur la carte</button><button class="b danger" id="suppr">Supprimer</button></div>`}}
 function nouvelleFiche(){const n=Object.keys(S.persos).length,i=uid(),z=zone();let x=(z.w/2-V.x)/V.z,y=(z.t+z.h/2-V.y)/V.z,t=0;const x0=x,y0=y;
   while(t<300&&Object.values(S.persos).some(p=>Math.abs(p.x-x)<160&&Math.abs(p.y-y)<220)){t++;x=x0+Math.cos(t*.9)*(50+t*20);y=y0+Math.sin(t*.9)*(50+t*20)}
-  const p={role:n?2:0,etat:0,x:Math.round(x),y:Math.round(y),cadre:25,entree:tab==='carte'&&rang(ch)>0?ch:'',sortie:'',evo:{}};CH.forEach(c=>p[c[0]]='');finRelier();
+  const p={role:n?2:0,etat:0,x:Math.round(x),y:Math.round(y),cadre:25,entree:tab==='carte'&&rang(ch)>0?ch:'',sortie:'',evo:{},hors:{}};CH.forEach(c=>p[c[0]]='');finRelier();
   changer(()=>S.persos[i]=p);ouvrir('persos',i,tab==='carte'?ch:'');if(matchMedia('(pointer:fine)').matches)$('f-nom').focus()}
 function deplacer(i,j){changer(()=>S.chapitres.splice(j,0,...S.chapitres.splice(i,1)));ouvert=['chapitres',j];seance++;frise();dessiner();fiche()}
 function nouveauChapitre(n=S.chapitres.length){const c={id:uid(),titre:'',moment:'',resume:''};changer(()=>S.chapitres.splice(n,0,c));ouvrir('chapitres',n);frise()}
@@ -205,6 +211,8 @@ $('pan').addEventListener('click',async e=>{const b=e.target.closest('button');i
   if('otel'in d){changer(()=>delete o.etats[d.otel]);return fiche()}
   if(d.ins)return nouveauChapitre(+d.ins);
   if(d.dep)return deplacer(i,i+ +d.dep);
+  if(d.la){changer(()=>{if(d.la==='1')delete o.hors[port];else o.hors[port]=1});return fiche()}
+  if(d.qui){const p=S.persos[d.qui];changer(()=>{if(p.hors[o.id])delete p.hors[o.id];else p.hors[o.id]=1});b.setAttribute('aria-pressed',!p.hors[o.id]);return}
   if(d.role){const v=/^\d+$/.test(d.role)?+d.role:d.role;changer(()=>poserP(o,port,'role',v));return fiche()}
   if(b.id==='nrole'){const n=await demander('Nouveau rôle','Il sera proposé dans toutes les fiches.','','Nom du rôle','ex. Meute');if(!n)return;const id='r'+uid();changer(()=>{S.roles.push({id,nom:n,coul:S.roles.length%COULS.length});poserP(o,port,'role',id)});return fiche()}
   if(d.renr){const c=S.roles.find(x=>x.id===d.renr),n=await demander('Renommer le rôle','Le nom change dans toutes les fiches.',c.nom,'Nom du rôle','ex. Meute');if(n){changer(()=>c.nom=n);fiche()}return}
@@ -217,7 +225,7 @@ $('pan').addEventListener('click',async e=>{const b=e.target.closest('button');i
   if(b.id==='photo')return $('fphoto').click();
   if(b.id==='sansphoto'){if(await dialogue('Retirer cette photo ?','L’original reste dans ta galerie.',[['Garder'],['Retirer','danger']])){delete PH[i];await rq(mag('photos','readwrite').delete(i));S.modifs++;enregistrer();dessiner();fiche()}return}
   if(b.id==='voirc'){const c=o.id;fermer();ch=c;aller('carte');return}
-  if(b.id==='lier'){const c=port;fermer();ch=c;aller('carte');relier(i);return}
+  if(b.id==='lier'){const c=present(o,port)?port:'';fermer();ch=c;aller('carte');relier(i);return}
   if(b.id==='rompre'){changer(()=>o.etats[port]={type:lienA(o,port).type,texte:'',note:'',fini:true});fermer();return toast('Lien rompu à partir de ce chapitre')}
   if(b.id==='suppr'){
     const m=k==='persos'?['Supprimer cette fiche ?','Ses liens disparaîtront aussi.']:k==='liens'?['Supprimer ce lien partout ?','Il disparaîtra de tous les chapitres.']:['Supprimer ce chapitre ?','Les changements des personnages seront rattachés au chapitre voisin.'];
@@ -233,12 +241,21 @@ $('fphoto').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
 /* ---------- relier, messages ---------- */
 function relier(a){mode={a};$('relier').setAttribute('aria-pressed','true');$('aide').hidden=false;$('aide').textContent=a?`Touche le personnage à relier à ${nom(S.persos[a])}`:'Touche le premier personnage';dessiner()}
 function finRelier(){if(!mode)return;mode=null;$('relier').setAttribute('aria-pressed','false');$('aide').hidden=true;dessiner()}
-function toucher(i){if(!mode)return ouvrir('persos',i,ch);if(!mode.a)return relier(i);if(mode.a===i)return;const l=uid(),a=mode.a;finRelier();
+function toucher(i){const p=S.persos[i];if(!mode){ouvrir('persos',i,ch);if(!dansLivre(p,ch))toast(`${nom(p)} ${pourquoi(p,ch)}`);return}if(!present(p,ch))return toast(`${nom(p)} n’intervient pas dans ce chapitre`);if(!mode.a)return relier(i);if(mode.a===i)return;const l=uid(),a=mode.a;finRelier();
   const c=rang(ch)>0?ch:'';changer(()=>S.liens[l]={a,b:i,etats:{[c]:{type:0,texte:'',note:''}}});ouvrir('liens',l,ch)}
 let tt;function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)}
 function dialogue(t,p,b){return new Promise(ok=>{const d=$('dlg');if(d.open)d.close();d.innerHTML=`<h2>${esc(t)}</h2><p>${esc(p)}</p><div class="ligne">${b.map((x,i)=>`<button class="b ${x[1]||''}" value="${i}">${x[0]}</button>`).join('')}</div>`;let r=0;d.onclick=e=>{const q=e.target.closest('button');if(q){r=+q.value;d.close()}};d.onclose=()=>ok(r);d.showModal()})}
 
 function demander(t,p,v,lab='Nom de la caractéristique',ex='ex. Animal de compagnie'){return new Promise(ok=>{const d=$('dlg');if(d.open)d.close();d.innerHTML=`<h2>${esc(t)}</h2><p id="dp">${esc(p)}</p><form method="dialog"><input id="dn" maxlength="40" autocomplete="off" aria-label="${lab}" aria-describedby="dp" placeholder="${ex}" value="${esc(v)}"><div class="ligne" style="margin-top:14px"><button class="b or">Valider</button><button class="b" type="button" id="dx">Annuler</button></div></form>`;let r='';d.onclick=null;d.querySelector('form').onsubmit=()=>{r=$('dn').value.trim()};$('dx').onclick=()=>d.close();d.onclose=()=>ok(r);d.showModal();$('dn').focus()})}
+
+function legende(){const l=(a,b)=>`<div class="leg">${a}<span>${b}</span></div>`,c=(k,t,e='')=>l(`<span class="carte ${k}"><span class="fen"><span class="init" style="background:#8c3a68">A</span></span>${e}</span>`,t),
+  T=t=>`<svg class="trait" viewBox="0 0 46 16" aria-hidden="true"><path d="M2 8H44" fill="none" stroke="${LIENS[t][1]}" stroke-width="4" stroke-dasharray="${tirets(t)}"/></svg>`,d=$('dlg');if(d.open)d.close();
+  d.innerHTML=`<h2>Légende</h2><h3>Les personnages</h3>${c('','<b>Contour doré :</b> en vie et présent dans le chapitre.')}${c('neuf','<b>Contour bleu clair :</b> arrive ou change dans ce chapitre.')}${c('mort','<b>Contour argenté et étoile :</b> mort(e).',ETOILE)}${c('absent','<b>Case grisée et pâle :</b> n’intervient pas dans ce chapitre.')}${c('choisi','<b>Contour blanc et rose :</b> choisi avec « Relier ».')}
+  <h3>Les liens</h3>${LIENS.map((x,t)=>l(T(t),`<b>${x[0]}</b>`)).join('')}<p>Une étiquette qui brille : le lien commence ou change dans ce chapitre.</p>
+  <h3>Les rôles</h3><p>Sans photo, la couleur du portrait indique le rôle.</p>${[...ROLES.map((x,i)=>i),...S.roles.map(x=>x.id)].map(v=>l(`<span class="coul" style="background:${roleDe(v)[1]}"></span>`,esc(roleDe(v)[0]))).join('')}
+  <h3>Les repères</h3>${l(`<span class="lunes"><svg viewBox="0 0 48 48" aria-hidden="true">${lune(.3)}</svg><svg viewBox="0 0 48 48" aria-hidden="true">${lune(1)}</svg></span>`,'<b>La lune</b> grandit de chapitre en chapitre.')}${l(`<svg viewBox="0 0 48 48" aria-hidden="true">${lune(1,patte())}</svg>`,'<b>La patte</b> montre tout le livre.')}${l('<span class="pt"></span>','<b>Le point rose</b> sur « Mon livre » : pense à sauvegarder.')}
+  <button class="b or" style="width:100%;position:sticky;bottom:0">Fermer</button>`;
+  d.onclick=e=>{if(e.target.closest('button')||e.target===d)d.close()};d.onclose=null;d.showModal();d.scrollTop=0}
 
 /* ---------- sauvegarde, restauration ---------- */
 const nomFic=()=>(S.titre||'mon-livre').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()||'mon-livre';
@@ -256,7 +273,7 @@ async function sauvegarder(){const m=S.modifs,photos={};for(const i in S.persos)
 function verifier(j){if(!j||j.appli!=='grimoire'||!j.livre)throw 0;const L=j.livre,r=vierge(),ID=/^[a-z0-9]{1,40}$/,ok=x=>typeof x==='string'&&ID.test(x),t=x=>typeof x==='string'?x:'',n=(x,a,b,d)=>Number.isFinite(x)?Math.max(a,Math.min(b,x)):d,ent=(x,m)=>Number.isInteger(x)&&x>=0&&x<m?x:0,ob=x=>x&&typeof x==='object'?Object.entries(x):[];
   r.titre=t(L.titre);const R=new Set();for(const c of Array.isArray(L.roles)?L.roles:[])if(c&&typeof c.id==='string'&&/^r[a-z0-9]{6,40}$/.test(c.id)&&!R.has(c.id)&&t(c.nom)){R.add(c.id);r.roles.push({id:c.id,nom:t(c.nom).slice(0,40),coul:ent(c.coul,COULS.length)})}const rl=x=>R.has(x)?x:ent(x,ROLES.length);const F=new Set();for(const c of Array.isArray(L.champs)?L.champs:[])if(c&&typeof c.id==='string'&&/^x[a-z0-9]{6,40}$/.test(c.id)&&!F.has(c.id)&&t(c.nom)){F.add(c.id);r.champs.push({id:c.id,nom:t(c.nom).slice(0,40)})}const C=new Set();for(const c of Array.isArray(L.chapitres)?L.chapitres:[])if(c&&ok(c.id)&&!C.has(c.id)){C.add(c.id);r.chapitres.push({id:c.id,titre:t(c.titre),moment:t(c.moment),resume:t(c.resume)})}
   const rc=x=>C.has(x)?x:'';
-  for(const[i,p]of ob(L.persos))if(ok(i)&&p){const q={role:rl(p.role),etat:ent(p.etat,2),x:n(p.x,-1e5,1e5,0),y:n(p.y,-1e5,1e5,0),cadre:n(p.cadre,0,100,25),entree:rc(p.entree),sortie:rc(p.sortie),evo:{}};CH.forEach(c=>q[c[0]]=t(p[c[0]]));for(const c of F)if(t(p[c]))q[c]=p[c];
+  for(const[i,p]of ob(L.persos))if(ok(i)&&p){const q={role:rl(p.role),etat:ent(p.etat,2),x:n(p.x,-1e5,1e5,0),y:n(p.y,-1e5,1e5,0),cadre:n(p.cadre,0,100,25),entree:rc(p.entree),sortie:rc(p.sortie),evo:{},hors:{}};for(const[c,v]of ob(p.hors))if(C.has(c)&&v)q.hors[c]=1;CH.forEach(c=>q[c[0]]=t(p[c[0]]));for(const c of F)if(t(p[c]))q[c]=p[c];
     for(const[c,e]of ob(p.evo))if(C.has(c)){const z={};for(const[f,v]of ob(e))if(EVO.includes(f)||F.has(f))z[f]=f==='role'?rl(v):f==='etat'?ent(v,2):t(v);if(Object.keys(z).length)q.evo[c]=z}r.persos[i]=q}
   for(const[i,l]of ob(L.liens))if(ok(i)&&l&&r.persos[l.a]&&r.persos[l.b]&&l.a!==l.b){const E={};for(const[c,e]of ob(l.etats))if((c===''||C.has(c))&&e)E[c]={type:ent(e.type,LIENS.length),texte:t(e.texte),note:t(e.note),...(e.fini?{fini:true}:{})};if(Object.keys(E).length)r.liens[i]={a:l.a,b:l.b,etats:E}}
   const ph={};for(const[i,d]of ob(j.photos))if(r.persos[i]&&typeof d==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d))ph[i]=d;
@@ -301,7 +318,7 @@ async function creerPdf(){
       D.bloc([...titre(nomCh(c.id)),...(c.moment?D.para(c.moment,{c:GR,ap:6}):[]),...(c.resume?D.para(c.resume,{ap:8}):[]),...(pr.length?duo('Personnages présents',pr.join(', ')):[]),...(mv.length?D.para('Ce qui change',{t:10.5,g:1,c:GR}):[]),...mv.flatMap(s=>{const l=D.para(s,{x:M+14,ap:2}),f=l[0].f;l[0].f=y=>{D.texte('•',M+3,y+11.5,11.5);f(y)};return l}),vide(8),...carte(carteImage(c.id,im),270),vide(16)])}}
   I.forEach((i,n)=>{if(!n)D.page();const p=S.persos[i],els=titre(nom(p),22);
     if(im[i]){const cv=document.createElement('canvas');cv.width=480;cv.height=600;const x=cv.getContext('2d');couvrir(x,im[i],p.cadre,0,0,480,600);els.push({h:212,f:y=>D.image(cv,M,y,160,200)})}
-    els.push(...duo('Rôle',roleDe(p.role)[0]+(p.etat?', '+ETATS[1].toLowerCase()+' dès le début':'')));if(S.chapitres.length)els.push(...duo('Présence',(p.entree?'À partir du chapitre '+(rang(p.entree)+1):'Dès le début')+(p.sortie?', jusqu’au chapitre '+(rang(p.sortie)+1):'')));
+    els.push(...duo('Rôle',roleDe(p.role)[0]+(p.etat?', '+ETATS[1].toLowerCase()+' dès le début':'')));const ab=S.chapitres.filter(c=>p.hors[c.id]&&dansLivre(p,c.id)).map(c=>rang(c.id)+1);if(S.chapitres.length)els.push(...duo('Présence',(p.entree?'À partir du chapitre '+(rang(p.entree)+1):'Dès le début')+(p.sortie?', jusqu’au chapitre '+(rang(p.sortie)+1):'')+(ab.length?`, sauf ${ab.length>1?'les chapitres':'le chapitre'} ${ab.join(', ')}`:'')));
     for(const[c,t]of champs().slice(1))if(p[c])els.push(...duo(t,p[c]));
     const ev=S.chapitres.filter(c=>p.evo[c.id]).map(c=>`Chapitre ${rang(c.id)+1} : `+Object.keys(p.evo[c.id]).map(f=>`${lib(f).toLowerCase()}, ${val(f,p.evo[c.id][f])}`).join(' ; '));if(ev.length)els.push(...duo('Son évolution',ev.join('\n')));
     const li=Object.values(S.liens).filter(l=>l.a===i||l.b===i).map(l=>nom(S.persos[l.a===i?l.b:l.a])+' : '+etats(l).map(c=>(c?`chapitre ${rang(c)+1}, `:'')+texteL(l.etats[c])+(l.etats[c].note?' ('+l.etats[c].note+')':'')).join(' ; '));if(li.length)els.push(...duo('Ses liens',li.join('\n')));
@@ -326,8 +343,8 @@ B.addEventListener('wheel',e=>{e.preventDefault();zoomer(Math.exp(-Math.max(-60,
 addEventListener('gesturestart',e=>e.preventDefault());
 
 /* ---------- boutons ---------- */
-$('annuler').onclick=annuler;$('tout').onclick=cadrer;$('plus').onclick=nouvelleFiche;$('relier').onclick=()=>mode?finRelier():relier();
-$('ranger').onclick=()=>{const I=Object.keys(S.persos).filter(i=>present(S.persos[i],ch)),d=i=>Object.values(S.liens).filter(l=>l.a===i||l.b===i).length;I.sort((a,b)=>(S.persos[a].role?1:0)-(S.persos[b].role?1:0)||d(b)-d(a));
+$('annuler').onclick=annuler;$('legende').onclick=legende;$('tout').onclick=cadrer;$('plus').onclick=nouvelleFiche;$('relier').onclick=()=>mode?finRelier():relier();
+$('ranger').onclick=()=>{const I=Object.keys(S.persos),d=i=>Object.values(S.liens).filter(l=>l.a===i||l.b===i).length;I.sort((a,b)=>(S.persos[a].role?1:0)-(S.persos[b].role?1:0)||d(b)-d(a));
   changer(()=>{const pose=(i,x,y)=>{S.persos[i].x=Math.round(x);S.persos[i].y=Math.round(y)};pose(I[0],0,0);let k=1,R=1;while(k<I.length){const m=Math.min(I.length-k,R*6);for(let j=0;j<m;j++){const a=j/m*2*Math.PI-Math.PI/2;pose(I[k++],Math.cos(a)*R*230,Math.sin(a)*R*290)}R++}});cadrer()};
 $('frise').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c==='+')return nouveauChapitre();fermer();finRelier();ch=b.dataset.c;frise();dessiner();cadrer()};
 $('onglets').onclick=e=>{const b=e.target.closest('button');if(b)aller(b.dataset.t)};
@@ -341,7 +358,7 @@ addEventListener('resize',()=>{if(tab==='carte'&&!ouvert)cadrer()});
 
 /* ---------- démarrage ---------- */
 (async()=>{decor();
-  try{await ouvrirBase();const s=await rq(mag('livre').get('courant'));if(s){S={...vierge(),...s};for(const p of Object.values(S.persos))p.etat|=0}else if(window.EXEMPLE){S=verifier(window.EXEMPLE).r;enregistrer()}const st=mag('photos'),[k,v]=await Promise.all([rq(st.getAllKeys()),rq(st.getAll())]);k.forEach((x,n)=>{if(S.persos[x])PH[x]=v[n];else mag('photos','readwrite').delete(x)})}
+  try{await ouvrirBase();const s=await rq(mag('livre').get('courant'));if(s){S={...vierge(),...s};for(const p of Object.values(S.persos)){p.etat|=0;p.hors=p.hors||{}}}else if(window.EXEMPLE){S=verifier(window.EXEMPLE).r;enregistrer()}const st=mag('photos'),[k,v]=await Promise.all([rq(st.getAllKeys()),rq(st.getAll())]);k.forEach((x,n)=>{if(S.persos[x])PH[x]=v[n];else mag('photos','readwrite').delete(x)})}
   catch(e){tout();return dialogue('Ouverture impossible','Le téléphone refuse d’ouvrir l’espace de l’appli. Ferme-la puis rouvre-la, hors navigation privée. N’écris rien avant.',[['Compris']])}
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   tout();cadrer();

@@ -35,7 +35,7 @@ section{position:absolute;inset:0}
 .init{display:grid!important;place-items:center;font:600 74px/1 var(--titre);color:#fff3d2;padding-top:12px}
 .carte b{display:block;position:relative;margin:-14px -8px 0;padding:6px 6px 7px;background:linear-gradient(#5b3a22,#3b2414);border:1.5px solid #8a5e36;border-radius:5px;font:600 23px/1 var(--titre);color:var(--or2);overflow-wrap:anywhere}
 .carte small{display:block;font:600 14px/1.2 -apple-system,system-ui,sans-serif;color:#f0dcc0;margin-top:2px}
-.carte.absent{opacity:0;visibility:hidden;transform:scale(.75);pointer-events:none;transition:opacity .4s,transform .4s,visibility 0s .4s}
+.carte.absent{opacity:.64}.carte.absent .fen{border-color:#8d93ab;box-shadow:0 0 0 3px #1a1f38}.carte.absent .fen>*{filter:grayscale(1)}.carte.absent b{color:#e2e5f0;background:linear-gradient(#4a4e63,#33374b);border-color:#7b8099}.carte.absent small{color:#d3d6e3}
 .carte.neuf .fen{border-color:#d8f1ff;box-shadow:0 0 0 3px #143056,0 0 30px 8px #6cc8ffaa}
 .carte.choisi .fen{border-color:#fff;box-shadow:0 0 0 4px var(--rose),0 0 30px 6px #f59bbd99}
 .fil{position:absolute;transform:translate(-50%,-50%);min-height:32px;width:max-content;max-width:150px;padding:3px 11px;background:#10173a;border:2px solid;border-radius:16px;font-size:15px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
@@ -43,7 +43,8 @@ section{position:absolute;inset:0}
 #vide{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:14px;padding:90px 28px 150px;pointer-events:none!important}
 #vide h2{font-size:36px}#vide p{margin:0;max-width:32ch}#vide button{pointer-events:auto}
 #aide{position:absolute;top:calc(var(--st) + 82px);left:50%;transform:translateX(-50%);width:max-content;max-width:88%;padding:9px 15px;border-radius:10px;background:var(--lueur);color:#06203a;font-weight:650;z-index:2}
-.outils{position:relative;margin-top:auto;display:flex;gap:7px;padding:0 12px 8px;justify-content:center}
+#legende{position:relative;margin:auto 12px 8px auto;padding:4px 12px;font-size:14px}
+.outils{position:relative;display:flex;gap:7px;padding:0 12px 8px;justify-content:center}
 .outils .b{padding:6px 12px}
 #frise{position:relative;display:flex;overflow-x:auto;scrollbar-width:none;padding:8px 10px 8px;background:#0a1029e8;border-top:1.5px solid #59431f;touch-action:pan-x}
 #frise::-webkit-scrollbar{display:none}
@@ -96,3 +97,7 @@ dialog::backdrop{background:#050818c4}dialog h2{font-size:28px;margin-bottom:8px
 .carte.mort b{color:#dde4fb;background:linear-gradient(#3a4166,#262c4c);border-color:#6d78a8}.carte.mort small{color:#cdd6f3}
 .etoile{position:absolute;top:-19px;left:50%;width:34px;height:34px;margin-left:-17px;fill:#f2f5ff;stroke:none;filter:drop-shadow(0 0 7px #cfdcff)}
 .plusr{border-style:dashed;border-color:var(--or);color:var(--or2)}
+/* légende */
+#dlg h3{font-size:22px;margin:18px 0 8px}.leg{display:flex;align-items:center;gap:13px;margin:0 0 11px;font-size:15px;line-height:1.35}.leg>:first-child{flex:none;width:46px}.leg b{color:var(--or2)}
+.leg .carte{position:relative;margin:4px 0 0}.leg .carte .fen{height:54px;border-width:2.5px;border-radius:23px 23px 5px 5px}.leg .init{font-size:27px;padding-top:6px}.leg .etoile{width:20px;height:20px;top:-10px;left:50%;margin:0 0 0 -10px;transform:none}
+.leg svg.trait{height:16px}.leg .lunes{display:flex}.leg .lunes svg{width:23px}.leg .pt{display:block;width:11px;height:11px;margin:0 17px;border-radius:50%;background:var(--rose)}.leg .coul{height:26px;border-radius:7px}
